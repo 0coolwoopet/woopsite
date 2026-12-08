@@ -279,6 +279,57 @@
             to { opacity: 1; transform: translateY(0); }
         }
 
+        .continue-playing-section {
+            width: 100%;
+            max-width: 900px;
+            margin: 30px auto 0;
+            padding: 0 20px;
+            box-sizing: border-box;
+        }
+        .continue-playing-title {
+            color: var(--text-dim);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin: 0 0 12px 0;
+            font-weight: normal;
+        }
+        .continue-playing-row {
+            display: flex;
+            gap: 14px;
+            overflow-x: auto;
+            padding-bottom: 10px;
+        }
+        .continue-playing-card {
+            flex: 0 0 auto;
+            width: 120px;
+            cursor: pointer;
+            text-align: center;
+        }
+        .continue-playing-card img {
+            width: 120px;
+            height: 120px;
+            object-fit: cover;
+            border-radius: 10px;
+            border: 2px solid var(--border);
+            background: var(--card-bg);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+            display: block;
+        }
+        .continue-playing-card:hover img {
+            border-color: var(--accent);
+            box-shadow: 0 0 12px var(--accent-glow);
+            transform: translateY(-3px);
+        }
+        .continue-playing-card p {
+            margin: 6px 0 0 0;
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
         #home-content {
             position: relative; 
             display: flex; 
@@ -1308,6 +1359,10 @@
                 </p>
                 <p style="color: var(--accent); margin-top: 6px; font-size: 0.85rem; letter-spacing: 1px;">modified by woopet</p>
                 <button class="btn-start" onclick="glInitSystems()">INITIALIZE SYSTEMS</button>
+            </div>
+            <div class="continue-playing-section" id="continuePlayingSection" style="display:none;">
+                <h3 class="continue-playing-title">Continue Playing</h3>
+                <div class="continue-playing-row" id="continuePlayingRow"></div>
             </div>
             <div class="clock-container">
                 <div id="home-clock">00:00:00</div>
@@ -2580,6 +2635,7 @@
                 home.style.display = 'flex';
                 hud.style.display = 'block';
                 socialHud.style.display = 'block';
+                renderContinuePlaying();
             } else if (page === 'settings') {
                 settings.style.display = 'block';
                 renderWordsEditor();
@@ -4880,6 +4936,49 @@
             }
         }
 
+        const RECENTLY_PLAYED_KEY = 'ghostlink_recently_played';
+        const RECENTLY_PLAYED_MAX = 12;
+
+        function recordRecentlyPlayed(file) {
+            if (!file || !file.id || !file.url) return;
+            let list = [];
+            try { list = JSON.parse(localStorage.getItem(RECENTLY_PLAYED_KEY) || '[]'); } catch(e) { list = []; }
+            list = list.filter(g => g.id !== file.id);
+            list.unshift({ id: file.id, name: file.name, cover: file.cover, url: file.url, ts: Date.now() });
+            if (list.length > RECENTLY_PLAYED_MAX) list = list.slice(0, RECENTLY_PLAYED_MAX);
+            try { localStorage.setItem(RECENTLY_PLAYED_KEY, JSON.stringify(list)); } catch(e) {}
+        }
+
+        function renderContinuePlaying() {
+            const section = document.getElementById('continuePlayingSection');
+            const row = document.getElementById('continuePlayingRow');
+            if (!section || !row) return;
+            let list = [];
+            try { list = JSON.parse(localStorage.getItem(RECENTLY_PLAYED_KEY) || '[]'); } catch(e) { list = []; }
+            if (!list.length) {
+                section.style.display = 'none';
+                return;
+            }
+            section.style.display = 'block';
+            row.innerHTML = '';
+            const fragment = document.createDocumentFragment();
+            list.forEach(g => {
+                const card = document.createElement('div');
+                card.className = 'continue-playing-card';
+                card.onclick = () => openZone(g);
+                const img = document.createElement('img');
+                img.loading = 'lazy';
+                img.decoding = 'async';
+                img.src = g.cover || '';
+                img.onerror = () => { img.style.display = 'none'; };
+                const p = document.createElement('p');
+                p.textContent = g.name;
+                card.append(img, p);
+                fragment.appendChild(card);
+            });
+            row.appendChild(fragment);
+        }
+
         function openZone(file) {
             if (file.name === "[!] GHOSTLINK DISCORD .gg/D4c9VFYWyU") {
                 window.open("https://discord.com/invite/dKs2sUNUXd", "_blank");
@@ -4900,6 +4999,7 @@
                     zoneViewer.dataset.zoneId = file.id;
                     zoneViewer.style.display = "flex";
                     zoneViewer.hidden = false;
+                    recordRecentlyPlayed(file);
                 }).catch(error => alert("Failed to load zone: " + error));
             }
         }
